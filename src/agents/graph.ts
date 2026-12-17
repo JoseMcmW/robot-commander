@@ -6,7 +6,7 @@ import { planAction, type ActionPlan } from './plannerAgent';
 import { interpretCommand } from './speechAgent';
 import { analyzeDetections, type VisionResult } from './visionAgent';
 
-export type Stage = 'thinking' | 'scanning' | 'moving';
+export type Stage = 'thinking' | 'scanning' | 'planning' | 'moving';
 export type StageHandler = (stage: Stage) => void | Promise<void>;
 
 type RobotPose = { x: number; y: number; rotation: number };
@@ -37,8 +37,9 @@ export function buildRobotGraph(onStatus: (status: string) => void, onStage: Sta
       await onStage('scanning');
       return { vision: analyzeDetections(s.detections, s.intent) };
     })
-    .addNode('planner', (s) => {
+    .addNode('planner', async (s) => {
       onStatus('🧠 Planificando acciones...');
+      await onStage('planning');
       return { actionPlan: planAction(s.intent, s.vision, s.pose) };
     })
     .addNode('executor', async (s) => {
