@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, useCallback } from 'react';
 import { ObjectDetector } from '@/ml/objectDetection';
 import { analyzeRegionColor } from '@/ml/colorDetection';
-import { Camera, Loader2 } from 'lucide-react';
+import { Loader2 } from 'lucide-react';
 import type { Detection } from '@/types';
 
 interface WebcamCaptureProps {
@@ -149,59 +149,26 @@ export function WebcamCapture({ onDetectionsUpdate }: WebcamCaptureProps) {
 
 
   return (
-    <div className="space-y-4">
-      <div className="relative">
-        {isLoading && (
-          <div className="absolute inset-0 flex items-center justify-center bg-black/80 z-10 rounded-lg">
-            <div className="text-center">
-              <Loader2 className="animate-spin text-white mx-auto mb-2" size={48} />
-              <p className="text-white">Cargando modelo ML...</p>
+    <div className="relative overflow-hidden rounded-xl border border-[#22D3EE]/30 bg-black/80 shadow-xl shadow-black/50">
+      {/* Video oculto (solo para captura) */}
+      <video ref={videoRef} style={{ display: 'none' }} playsInline autoPlay muted />
+
+      {error ? (
+        <p role="alert" className="p-2 text-[11px] leading-snug text-rose-300">{error}</p>
+      ) : (
+        <>
+          {isLoading && (
+            <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-1 bg-black/80 text-[11px] text-slate-300">
+              <Loader2 className="animate-spin" size={20} />
+              Cargando cámara...
             </div>
-          </div>
-        )}
-
-        {error && (
-          <p role="alert" className="mb-2 text-sm text-rose-300 bg-rose-500/10 border border-rose-500/30 rounded-lg px-3 py-2">{error}</p>
-        )}
-
-        {/* Video oculto (solo para captura) */}
-        <video
-          ref={videoRef}
-          style={{ display: 'none' }}
-          playsInline
-          autoPlay
-          muted
-        />
-
-        {/* Canvas que muestra video + detecciones */}
-        <canvas
-          ref={canvasRef}
-          className="w-full rounded-lg border-2 border-blue-500 bg-black"
-        />
-      </div>
-
-      <div className="bg-gray-800 p-4 rounded-lg">
-        <h3 className="text-white font-bold mb-2 flex items-center gap-2">
-          <Camera size={20} />
-          Objetos Detectados: {detections.length}
-        </h3>
-        <div className="flex flex-wrap gap-2">
-          {detections.length === 0 ? (
-            <span className="text-gray-400 text-sm">
-              Esperando detecciones...
-            </span>
-          ) : (
-            detections.map((d, i) => (
-              <span
-                key={i}
-                className="px-3 py-1 bg-green-600 text-white rounded-full text-sm"
-              >
-                {d.class} ({(d.score * 100).toFixed(0)}%)
-              </span>
-            ))
           )}
-        </div>
-      </div>
+          <canvas ref={canvasRef} className="block aspect-[4/3] w-full bg-black" />
+          <span className="absolute bottom-1 left-1 rounded-md bg-black/70 px-1.5 py-0.5 text-[10px] text-slate-200">
+            {detections.length === 1 ? '1 objeto' : `${detections.length} objetos`}
+          </span>
+        </>
+      )}
     </div>
   );
 }

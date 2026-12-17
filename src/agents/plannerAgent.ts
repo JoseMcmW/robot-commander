@@ -36,6 +36,7 @@ export function planAction(
         reasoning: `Girando ${intent.degrees}° a la ${left ? 'izquierda' : 'derecha'}`,
       };
     }
+    case 'face':
     case 'go_to': {
       if (!vision?.found) {
         return { actions: [], reasoning: `No encontré "${vision?.requestedTarget ?? intent.target ?? intent.color}" en la escena` };
@@ -44,6 +45,12 @@ export function planAction(
       const dy = vision.normalizedY * ARENA_PX - robot.y;
       let turn = (Math.atan2(dy, dx) * 180) / Math.PI - robot.rotation;
       turn = ((((turn + 180) % 360) + 360) % 360) - 180;
+      if (intent.kind === 'face') {
+        return {
+          actions: [{ type: 'turn', degrees: turn }],
+          reasoning: `Girando ${Math.round(Math.abs(turn))}° para mirar hacia ${vision.bestMatch}`,
+        };
+      }
       const distance = Math.max(0, Math.hypot(dx, dy) - STOP_DISTANCE_PX);
       if (distance === 0) return { actions: [{ type: 'stop' }], reasoning: `Ya estoy frente a ${vision.bestMatch}` };
       return {

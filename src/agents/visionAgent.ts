@@ -18,7 +18,7 @@ const VIDEO_HEIGHT = 480;
 
 export function analyzeDetections(
   detections: Detection[],
-  intent: Extract<Intent, { kind: 'go_to' }>,
+  intent: Extract<Intent, { kind: 'go_to' | 'face' }>,
 ): VisionResult {
   const wanted = intent.target ? (findCocoClass(intent.target) ?? intent.target.toLowerCase()) : null;
   const { color } = intent;

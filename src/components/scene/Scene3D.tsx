@@ -3,6 +3,7 @@ import { Canvas, useFrame } from '@react-three/fiber';
 import { ContactShadows, Grid, OrbitControls } from '@react-three/drei';
 import * as THREE from 'three';
 import { useRobotStore } from '@/store/useRobotStore';
+import { Minimap } from './Minimap';
 import { RobotModel } from './RobotModel';
 import { VIRTUAL_OBJECTS, type VirtualObject } from './virtualObjects';
 import { toWorld } from './world';
@@ -71,6 +72,40 @@ function Label({ text, y }: { text: string; y: number }) {
     <sprite position={[0, y, 0]} scale={[0.95, 0.178, 1]}>
       <spriteMaterial map={texture} transparent fog={false} />
     </sprite>
+  );
+}
+
+const SIDES: [string, number, number][] = [
+  ['ARRIBA', 0, -2.75],
+  ['ABAJO', 0, 2.75],
+  ['IZQUIERDA', -2.75, 0],
+  ['DERECHA', 2.75, 0],
+];
+
+/** Nombre de cada lado pintado en el piso, fijo al mundo. */
+function FloorLabel({ text, x, z }: { text: string; x: number; z: number }) {
+  const texture = useMemo(() => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 512;
+    canvas.height = 96;
+    const ctx = canvas.getContext('2d');
+    if (ctx) {
+      ctx.fillStyle = '#22D3EE';
+      ctx.font = '600 58px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(text, 256, 50);
+    }
+    const t = new THREE.CanvasTexture(canvas);
+    t.colorSpace = THREE.SRGBColorSpace;
+    return t;
+  }, [text]);
+  useEffect(() => () => texture.dispose(), [texture]);
+  return (
+    <mesh rotation-x={-Math.PI / 2} position={[x, 0.015, z]}>
+      <planeGeometry args={[1.5, 0.28]} />
+      <meshBasicMaterial map={texture} transparent opacity={0.55} depthWrite={false} />
+    </mesh>
   );
 }
 
@@ -154,6 +189,7 @@ function World({ virtual, follow }: { virtual: boolean; follow: boolean }) {
       </mesh>
       <Grid args={[6, 6]} cellSize={0.3} sectionSize={1.5} cellColor="#1c2633" sectionColor="#1d5563" fadeDistance={18} />
       <ContactShadows position-y={0.005} scale={7} blur={2.2} opacity={0.6} far={2} resolution={512} />
+      {SIDES.map(([text, x, z]) => <FloorLabel key={text} text={text} x={x} z={z} />)}
       <RobotModel groupRef={robot} />
       {virtual && VIRTUAL_OBJECTS.map((o) => <Hologram key={o.class} object={o} />)}
       <TargetMarker />
@@ -166,10 +202,11 @@ export default function Scene3D({ virtual }: { virtual: boolean }) {
   const [follow, setFollow] = useState(false);
   const action = useRobotStore((s) => s.currentAction);
   return (
-    <div className="relative w-full h-[55vh] min-h-[320px] max-h-[600px] rounded-xl overflow-hidden border border-[#27313F] bg-[#0A0D12]">
+    <div className="relative h-full w-full bg-[#0A0D12]">
       <Canvas dpr={[1, 2]} camera={{ position: [3.6, 3.8, 5.4], fov: 45 }}>
         <World virtual={virtual} follow={follow} />
       </Canvas>
+      <Minimap virtual={virtual} />
       <span className="absolute left-3 top-3 rounded-lg border border-[#27313F] bg-[#141A23]/90 px-3 py-1.5 text-xs font-medium text-[#E6EDF3]">
         {action}
       </span>
