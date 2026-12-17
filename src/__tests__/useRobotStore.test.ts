@@ -5,12 +5,12 @@ describe('useRobotStore', () => {
   beforeEach(() => useRobotStore.setState(useRobotStore.getInitialState(), true));
 
   it('moves forward along its heading', () => {
-    useRobotStore.getState().moveForward();
+    useRobotStore.getState().moveBy(30);
     expect(useRobotStore.getState().x).toBeCloseTo(300);
     expect(useRobotStore.getState().y).toBeCloseTo(420);
   });
   it('stays inside the arena', () => {
-    for (let i = 0; i < 100; i++) useRobotStore.getState().moveForward();
+    for (let i = 0; i < 100; i++) useRobotStore.getState().moveBy(30);
     expect(useRobotStore.getState().y).toBe(40);
   });
   it('keeps the last 10 commands', () => {

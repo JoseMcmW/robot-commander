@@ -2,7 +2,8 @@ import { useState } from 'react';
 import { WebcamCapture } from './components/WebcamCapture';
 import { VoiceInput } from './components/VoiceInput';
 import { RobotCanvas } from './components/RobotCanvas';
-import { orchestrateCommand } from './agents';
+import { orchestrateCommand } from './agents/orchestrator';
+import { isDemoMode } from './agents/geminiClient';
 import { useRobotStore } from './store/useRobotStore';
 import { Loader2, Bot, Sparkles, Eye, Target, Cpu } from 'lucide-react';
 import type { Detection } from './types';
@@ -31,7 +32,9 @@ export default function App() {
       setLastResult(result);
 
       // Actualizar el target en el store para visualización con coordenadas normalizadas
-      if (result.visionResult?.found) {
+      if (!result.visionResult?.found) {
+        robotState.clearTarget();
+      } else {
         robotState.setTarget(
           result.visionResult.bestMatch,
           result.visionResult.position,
@@ -45,7 +48,8 @@ export default function App() {
       }
     } catch (error) {
       console.error('Error:', error);
-      setStatus('❌ Error procesando comando');
+      setLastResult(null);
+      setStatus(`❌ ${error instanceof Error ? error.message : 'Error procesando comando'}`);
     } finally {
       setIsProcessing(false);
     }
@@ -83,6 +87,11 @@ export default function App() {
               </p>
             </div>
           </div>
+          {isDemoMode && (
+            <p className="mt-2 text-xs sm:text-sm text-amber-300 bg-amber-500/10 border border-amber-500/30 rounded-lg px-3 py-2">
+              Modo demo: sin API key de Gemini. Funcionan los comandos simples (avanza, gira, detente, ve hacia…); el lenguaje libre necesita una key.
+            </p>
+          )}
         </header>
 
         {/* Main Grid */}
