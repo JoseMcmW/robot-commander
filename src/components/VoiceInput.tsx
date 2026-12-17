@@ -8,9 +8,10 @@ import type {
 
 interface VoiceInputProps {
   onCommand: (text: string) => void;
+  onListeningChange?: (listening: boolean) => void;
 }
 
-export function VoiceInput({ onCommand }: VoiceInputProps) {
+export function VoiceInput({ onCommand, onListeningChange }: VoiceInputProps) {
   const SpeechRecognitionCtor = window.SpeechRecognition || window.webkitSpeechRecognition;
   const [isListening, setIsListening] = useState(false);
   const [transcript, setTranscript] = useState('');
@@ -18,6 +19,10 @@ export function VoiceInput({ onCommand }: VoiceInputProps) {
   const recognitionRef = useRef<SpeechRecognition | null>(null);
   const [supported] = useState(Boolean(SpeechRecognitionCtor));
   const lastTranscriptRef = useRef('');
+
+  useEffect(() => {
+    onListeningChange?.(isListening);
+  }, [isListening, onListeningChange]);
 
   // Función para enviar el comando
   const sendCommand = useCallback((text: string) => {
@@ -75,7 +80,8 @@ export function VoiceInput({ onCommand }: VoiceInputProps) {
 
     recog.onend = () => {
       console.log('🔚 Reconocimiento terminado');
-      // No hacer nada aquí - el usuario controla manualmente
+      // Chrome puede cerrar el reconocimiento solo: no dejar el botón en "Escuchando"
+      setIsListening(false);
     };
 
     recognitionRef.current = recog;

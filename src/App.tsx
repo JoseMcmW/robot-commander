@@ -1,7 +1,9 @@
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { WebcamCapture } from './components/WebcamCapture';
 import { VoiceInput } from './components/VoiceInput';
-import { RobotCanvas } from './components/RobotCanvas';
+import { RobotScene } from './components/scene/RobotScene';
+import { virtualDetections } from './components/scene/virtualObjects';
+import type { Stage } from './agents/graph';
 import { orchestrateCommand } from './agents/orchestrator';
 import { isDemoMode } from './agents/geminiClient';
 import { useRobotStore } from './store/useRobotStore';
@@ -14,7 +16,20 @@ export default function App() {
   const [isProcessing, setIsProcessing] = useState(false);
   const [detections, setDetections] = useState<Detection[]>([]);
   const [lastResult, setLastResult] = useState<OrchestrationResult | null>(null);
+  const [useCamera, setUseCamera] = useState(false);
   const robotState = useRobotStore();
+
+  const handleListening = useCallback((listening: boolean) => {
+    const { activity, setActivity } = useRobotStore.getState();
+    if (listening) setActivity('listening');
+    else if (activity === 'listening') setActivity('idle');
+  }, []);
+
+  const handleStage = async (stage: Stage) => {
+    useRobotStore.getState().setActivity(stage);
+    // Pausa breve para que se vea el barrido del sensor
+    if (stage === 'scanning') await new Promise((r) => setTimeout(r, 1400));
+  };
 
   const handleVoiceCommand = async (command: string) => {
     if (isProcessing) return;
@@ -25,11 +40,15 @@ export default function App() {
     try {
       const result = await orchestrateCommand(
         command,
-        detections,
+        useCamera ? detections : virtualDetections,
         robotState,
-        setStatus
+        setStatus,
+        handleStage
       );
       setLastResult(result);
+      robotState.setActivity(
+        result.intent.kind !== 'go_to' ? 'idle' : result.visionResult?.found ? 'arrived' : 'not_found'
+      );
 
       // Actualizar el target en el store para visualización con coordenadas normalizadas
       if (!result.visionResult?.found) {
@@ -49,6 +68,8 @@ export default function App() {
     } catch (error) {
       console.error('Error:', error);
       setLastResult(null);
+      robotState.setActivity('idle');
+      robotState.stop();
       setStatus(`❌ ${error instanceof Error ? error.message : 'Error procesando comando'}`);
     } finally {
       setIsProcessing(false);
@@ -57,6 +78,7 @@ export default function App() {
 
   // Comando de prueba dinámico basado en objetos detectados
   const getTestCommand = () => {
+    if (!useCamera) return 'Robot, ve hacia la silla';
     if (detections.length > 0) {
       const firstObject = detections[0].class;
       return `Robot, ve hacia ${firstObject === 'person' ? 'la persona' : `el ${firstObject}`}`;
@@ -98,7 +120,30 @@ export default function App() {
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 md:gap-6">
           {/* Left Column - Vision */}
           <div className="space-y-4 md:space-y-6">
-            <WebcamCapture onDetectionsUpdate={setDetections} />
+            <RobotScene virtual={!useCamera} />
+
+            <div className="flex gap-2 p-1 rounded-xl border border-[#27313F] bg-[#141A23]" role="group" aria-label="Fuente de objetos">
+              {[false, true].map((camera) => (
+                <button
+                  key={String(camera)}
+                  type="button"
+                  disabled={isProcessing}
+                  aria-pressed={useCamera === camera}
+                  onClick={() => {
+                    setUseCamera(camera);
+                    setDetections([]);
+                    robotState.clearTarget();
+                  }}
+                  className={`flex-1 rounded-lg px-3 py-2 text-xs sm:text-sm font-medium transition-colors ${
+                    useCamera === camera ? 'bg-[#22D3EE]/15 text-[#22D3EE]' : 'text-slate-400 hover:text-slate-200'
+                  }`}
+                >
+                  {camera ? 'Usar mi cámara' : 'Objetos virtuales'}
+                </button>
+              ))}
+            </div>
+
+            {useCamera && <WebcamCapture onDetectionsUpdate={setDetections} />}
 
             <div className="bg-slate-800/50 backdrop-blur-sm p-4 md:p-5 rounded-xl border border-slate-700/50">
               <h3 className="font-bold mb-3 text-blue-300 flex items-center gap-2 text-sm md:text-base">
@@ -148,9 +193,7 @@ export default function App() {
 
           {/* Right Column - Robot & Control */}
           <div className="space-y-4 md:space-y-6">
-            <RobotCanvas />
-
-            <VoiceInput onCommand={handleVoiceCommand} />
+            <VoiceInput onCommand={handleVoiceCommand} onListeningChange={handleListening} />
 
             {/* Status Panel */}
             <div className="bg-slate-800/50 backdrop-blur-sm p-4 md:p-5 rounded-xl border border-slate-700/50">
