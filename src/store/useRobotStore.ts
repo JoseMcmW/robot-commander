@@ -1,6 +1,10 @@
 import { create } from 'zustand';
 
+export type Activity =
+  | 'idle' | 'listening' | 'thinking' | 'scanning' | 'moving' | 'arrived' | 'not_found';
+
 interface RobotState {
+  activity: Activity;
   x: number;
   y: number;
   rotation: number;
@@ -23,6 +27,7 @@ interface RobotActions {
   /** Gira a la derecha (positivo) o a la izquierda (negativo) los grados indicados */
   turnBy: (degrees: number) => void;
   stop: () => void;
+  setActivity: (activity: Activity) => void;
   addCommand: (cmd: string) => void;
   setTarget: (
     object: string | null,
@@ -39,6 +44,7 @@ export const useRobotStore = create<RobotState & RobotActions>((set) => ({
   x: 300,
   y: 450, // Empieza más abajo para poder moverse hacia arriba
   rotation: -90, // Apuntando hacia arriba inicialmente
+  activity: 'idle',
   isMoving: false,
   currentAction: 'Listo 🤖',
   commandHistory: [],
@@ -68,6 +74,8 @@ export const useRobotStore = create<RobotState & RobotActions>((set) => ({
     isMoving: false,
     currentAction: 'Listo 🤖'
   }),
+
+  setActivity: (activity) => set({ activity }),
 
   addCommand: (cmd) => set((state) => ({
     commandHistory: [...state.commandHistory, cmd].slice(-10)

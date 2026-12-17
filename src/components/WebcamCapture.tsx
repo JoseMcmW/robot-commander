@@ -13,6 +13,9 @@ export function WebcamCapture({ onDetectionsUpdate }: WebcamCaptureProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [detector] = useState(() => new ObjectDetector());
   const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  // Cada montaje tiene su número: un loop o un getUserMedia viejo se descarta
+  const session = useRef(0);
   const [detections, setDetections] = useState<Detection[]>([]);
   function drawDetections(predictions: Detection[], videoOnly = false) {
     const canvas = canvasRef.current;
@@ -55,9 +58,12 @@ export function WebcamCapture({ onDetectionsUpdate }: WebcamCaptureProps) {
 
   const startDetection = useCallback(async () => {
     if (!videoRef.current) return;
+    const mySession = session.current;
     const detect = async () => {
+      if (session.current !== mySession) return;
       try {
         const predictions = await detector.detect(videoRef.current!);
+        if (session.current !== mySession) return;
 
         // Enrich predictions with simple color analysis per bbox
         const enriched = predictions.map((p) => ({ ...p } as Detection));
@@ -95,6 +101,7 @@ export function WebcamCapture({ onDetectionsUpdate }: WebcamCaptureProps) {
   useEffect(() => {
     // Copy ref to avoid stale closure in cleanup
     const currentVideo = videoRef.current;
+    const mySession = ++session.current;
 
     async function setup() {
       try {
@@ -106,6 +113,11 @@ export function WebcamCapture({ onDetectionsUpdate }: WebcamCaptureProps) {
           video: { width: 640, height: 480 }
         });
 
+        if (session.current !== mySession) {
+          stream.getTracks().forEach(track => track.stop());
+          return;
+        }
+
         if (videoRef.current) {
           videoRef.current.srcObject = stream;
           videoRef.current.onloadedmetadata = () => {
@@ -116,6 +128,7 @@ export function WebcamCapture({ onDetectionsUpdate }: WebcamCaptureProps) {
         }
       } catch (error) {
         console.error('Error al inicializar:', error);
+        setError('No se pudo iniciar la cámara. Revisa los permisos o usa los objetos virtuales.');
         setIsLoading(false);
       }
     }
@@ -123,6 +136,9 @@ export function WebcamCapture({ onDetectionsUpdate }: WebcamCaptureProps) {
     setup();
 
     return () => {
+      // Es un contador, no un nodo del DOM: queremos el valor actual
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+      session.current++;
       // Cleanup - use copied ref to avoid stale ref issues
       if (currentVideo?.srcObject) {
         const tracks = (currentVideo.srcObject as MediaStream).getTracks();
@@ -142,6 +158,10 @@ export function WebcamCapture({ onDetectionsUpdate }: WebcamCaptureProps) {
               <p className="text-white">Cargando modelo ML...</p>
             </div>
           </div>
+        )}
+
+        {error && (
+          <p role="alert" className="mb-2 text-sm text-rose-300 bg-rose-500/10 border border-rose-500/30 rounded-lg px-3 py-2">{error}</p>
         )}
 
         {/* Video oculto (solo para captura) */}

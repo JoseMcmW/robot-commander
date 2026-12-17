@@ -6,6 +6,9 @@ import { planAction, type ActionPlan } from './plannerAgent';
 import { interpretCommand } from './speechAgent';
 import { analyzeDetections, type VisionResult } from './visionAgent';
 
+export type Stage = 'thinking' | 'scanning' | 'moving';
+export type StageHandler = (stage: Stage) => void | Promise<void>;
+
 type RobotPose = { x: number; y: number; rotation: number };
 
 const RobotState = Annotation.Root({
@@ -21,15 +24,17 @@ const RobotState = Annotation.Root({
  *  START -> speech --(go_to)--> vision -> planner -> executor -> END
  *                  --(resto)-------------> planner --(sin acciones)-> END
  */
-export function buildRobotGraph(onStatus: (status: string) => void) {
+export function buildRobotGraph(onStatus: (status: string) => void, onStage: StageHandler = () => {}) {
   return new StateGraph(RobotState)
     .addNode('speech', async (s) => {
       onStatus('🎤 Interpretando el comando...');
+      await onStage('thinking');
       return { intent: await interpretCommand(s.command), vision: null };
     })
-    .addNode('look', (s) => {
+    .addNode('look', async (s) => {
       onStatus('👁️ Analizando objetos detectados...');
       if (s.intent.kind !== 'go_to') return {};
+      await onStage('scanning');
       return { vision: analyzeDetections(s.detections, s.intent) };
     })
     .addNode('planner', (s) => {
@@ -38,6 +43,7 @@ export function buildRobotGraph(onStatus: (status: string) => void) {
     })
     .addNode('executor', async (s) => {
       onStatus(`🤖 Ejecutando: ${s.actionPlan.reasoning}`);
+      await onStage('moving');
       await executeActions(s.actionPlan.actions);
       return {};
     })
