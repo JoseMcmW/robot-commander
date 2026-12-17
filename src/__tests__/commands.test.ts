@@ -98,6 +98,23 @@ describe('sin API key', () => {
   });
 });
 
+describe('nodos del grafo', () => {
+  it.each([
+    ['avanza', [], ['thinking', 'planning', 'moving']],
+    ['ve hacia la persona', [det('person')], ['thinking', 'scanning', 'planning', 'moving']],
+    ['ve a la botella', [], ['thinking', 'scanning', 'planning']],
+  ])('%s', async (command, detections, expected) => {
+    vi.resetModules();
+    vi.stubEnv('VITE_GEMINI_API_KEY', '');
+    const { orchestrateCommand } = await import('@/agents/orchestrator');
+    const stages: string[] = [];
+    await orchestrateCommand(command, detections, { x: 300, y: 450, rotation: -90 }, () => {}, (s) => {
+      stages.push(s);
+    });
+    expect(stages).toEqual(expected);
+  });
+});
+
 describe('con API key', () => {
   it('no llama a Gemini para comandos simples', async () => {
     const fetchMock = vi.fn();

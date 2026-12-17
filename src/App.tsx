@@ -1,6 +1,7 @@
 import { useCallback, useState } from 'react';
 import { Dropdown } from './components/Dropdown';
 import { HelpButton } from './components/HelpButton';
+import { AgentGraph, type AgentRun } from './components/AgentGraph';
 import { WebcamCapture } from './components/WebcamCapture';
 import { VoiceInput } from './components/VoiceInput';
 import { RobotScene } from './components/scene/RobotScene';
@@ -18,6 +19,7 @@ export default function App() {
   const [isProcessing, setIsProcessing] = useState(false);
   const [detections, setDetections] = useState<Detection[]>([]);
   const [useCamera, setUseCamera] = useState(false);
+  const [run, setRun] = useState<AgentRun | null>(null);
   const robotState = useRobotStore();
 
   const handleListening = useCallback((listening: boolean) => {
@@ -27,15 +29,18 @@ export default function App() {
   }, []);
 
   const handleStage = async (stage: Stage) => {
-    useRobotStore.getState().setActivity(stage);
-    // Pausa breve para que se vea el barrido del sensor
-    if (stage === 'scanning') await new Promise((r) => setTimeout(r, 1400));
+    useRobotStore.getState().setActivity(stage === 'planning' ? 'thinking' : stage);
+    setRun((prev) => ({ stages: [...(prev?.stages ?? []), stage], state: 'running' }));
+    // Pausas breves para poder seguir cada agente con la vista (y ver el barrido del sensor)
+    const pause = { thinking: 500, scanning: 1400, planning: 600, moving: 0 }[stage];
+    if (pause) await new Promise((r) => setTimeout(r, pause));
   };
 
   const handleVoiceCommand = async (command: string) => {
     if (isProcessing) return;
 
     setIsProcessing(true);
+    setRun(null);
     robotState.addCommand(command);
 
     try {
@@ -46,6 +51,7 @@ export default function App() {
         setStatus,
         handleStage
       );
+      setRun((prev) => prev && { ...prev, state: 'done' });
       robotState.setActivity(
         result.intent.kind !== 'go_to' && result.intent.kind !== 'face' ? 'idle' : result.visionResult?.found ? 'arrived' : 'not_found'
       );
@@ -67,6 +73,7 @@ export default function App() {
       }
     } catch (error) {
       console.error('Error:', error);
+      setRun((prev) => prev && { ...prev, state: 'error' });
       robotState.setActivity('idle');
       robotState.stop();
       setStatus(`❌ ${error instanceof Error ? error.message : 'Error procesando comando'}`);
@@ -106,6 +113,7 @@ export default function App() {
       <main className="grid min-h-0 flex-1 grid-rows-[minmax(0,1fr)_auto] gap-2 sm:gap-3 lg:grid-cols-[minmax(0,1fr)_320px] lg:grid-rows-1 xl:grid-cols-[minmax(0,1fr)_360px]">
         <section className="relative min-h-0 overflow-hidden rounded-2xl border border-white/[0.07] shadow-2xl shadow-black/40" aria-label="Simulación">
           <RobotScene virtual={!useCamera} />
+          <AgentGraph run={run} />
           {useCamera && (
             <div className="absolute bottom-2 left-2 w-32 sm:w-48 xl:w-56">
               <WebcamCapture onDetectionsUpdate={setDetections} />
