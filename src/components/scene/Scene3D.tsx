@@ -166,7 +166,7 @@ export default function Scene3D({ virtual }: { virtual: boolean }) {
   const [follow, setFollow] = useState(false);
   const action = useRobotStore((s) => s.currentAction);
   return (
-    <div className="relative w-full h-[55vh] min-h-[320px] max-h-[600px] rounded-xl overflow-hidden border border-[#27313F] bg-[#0A0D12]">
+    <div className="relative h-full w-full bg-[#0A0D12]">
       <Canvas dpr={[1, 2]} camera={{ position: [3.6, 3.8, 5.4], fov: 45 }}>
         <World virtual={virtual} follow={follow} />
       </Canvas>

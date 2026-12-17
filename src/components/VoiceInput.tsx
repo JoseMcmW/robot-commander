@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
-import { Mic, MicOff, Send } from 'lucide-react';
+import { ChevronDown, Keyboard, Mic, Send } from 'lucide-react';
 import type {
   SpeechRecognition,
   SpeechRecognitionEvent,
@@ -8,14 +8,16 @@ import type {
 
 interface VoiceInputProps {
   onCommand: (text: string) => void;
+  disabled?: boolean;
   onListeningChange?: (listening: boolean) => void;
 }
 
-export function VoiceInput({ onCommand, onListeningChange }: VoiceInputProps) {
+export function VoiceInput({ onCommand, disabled = false, onListeningChange }: VoiceInputProps) {
   const SpeechRecognitionCtor = window.SpeechRecognition || window.webkitSpeechRecognition;
   const [isListening, setIsListening] = useState(false);
   const [transcript, setTranscript] = useState('');
   const [manualInput, setManualInput] = useState('');
+  const [panel, setPanel] = useState<'transcript' | 'keyboard' | null>(null);
   const recognitionRef = useRef<SpeechRecognition | null>(null);
   const [supported] = useState(Boolean(SpeechRecognitionCtor));
   const lastTranscriptRef = useRef('');
@@ -29,7 +31,7 @@ export function VoiceInput({ onCommand, onListeningChange }: VoiceInputProps) {
     if (text.trim()) {
       console.log('🎤 Enviando comando:', text);
       onCommand(text.trim());
-      setTranscript('');
+      setTranscript(text.trim());
       lastTranscriptRef.current = '';
     }
   }, [onCommand]);
@@ -74,7 +76,8 @@ export function VoiceInput({ onCommand, onListeningChange }: VoiceInputProps) {
         setIsListening(false);
       }
       if (event.error === 'not-allowed') {
-        setTranscript('⚠️ Permisos de micrófono denegados. Usa el campo de texto.');
+        setTranscript('⚠️ Permisos de micrófono denegados. Usa el teclado.');
+        setPanel('transcript');
       }
     };
 
@@ -93,7 +96,8 @@ export function VoiceInput({ onCommand, onListeningChange }: VoiceInputProps) {
 
   const toggleListening = () => {
     if (!supported) {
-      setTranscript('⚠️ Speech Recognition no soportado. Usa el campo de texto.');
+      setTranscript('⚠️ Tu navegador no soporta voz. Usa el teclado.');
+      setPanel('transcript');
       return;
     }
 
@@ -102,7 +106,7 @@ export function VoiceInput({ onCommand, onListeningChange }: VoiceInputProps) {
       stopAndSend();
     } else {
       // Iniciar escucha
-      setTranscript('🎤 Escuchando... (haz clic otra vez para enviar)');
+      setTranscript('');
       lastTranscriptRef.current = '';
       try {
         recognitionRef.current?.start();
@@ -123,63 +127,87 @@ export function VoiceInput({ onCommand, onListeningChange }: VoiceInputProps) {
   // Manejar envío manual
   const handleManualSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (manualInput.trim()) {
+    if (manualInput.trim() && !disabled) {
       sendCommand(manualInput);
       setManualInput('');
     }
   };
 
+  const toggle = (next: 'transcript' | 'keyboard') => setPanel((p) => (p === next ? null : next));
+  const label = isListening
+    ? transcript || 'Escuchando... toca el micrófono para enviar'
+    : disabled
+      ? 'Procesando...'
+      : transcript || 'Toca el micrófono y habla';
+
   return (
-    <div className="bg-slate-800/50 backdrop-blur-sm p-3 sm:p-4 rounded-xl border border-slate-700/50">
-      <div className="flex items-center justify-between mb-3 sm:mb-4">
-        <h3 className="text-white font-bold flex items-center gap-2 text-sm sm:text-base">
-          {isListening ? <Mic className="text-red-400 animate-pulse" size={18} /> : <MicOff className="text-slate-400" size={18} />}
-          Control por Voz
-        </h3>
+    <div className="rounded-2xl border border-white/[0.07] bg-[#141A23]/80 p-2 backdrop-blur">
+      <div className="flex items-center gap-2">
         <button
+          type="button"
           onClick={toggleListening}
-          className={`p-2 sm:p-3 rounded-full transition-all ${
+          disabled={disabled && !isListening}
+          aria-label={isListening ? 'Enviar comando de voz' : 'Hablar'}
+          className={`grid size-11 shrink-0 place-items-center rounded-xl transition-all disabled:opacity-40 ${
             isListening
-              ? 'bg-red-600 animate-pulse shadow-lg shadow-red-500/50'
-              : 'bg-blue-600 hover:bg-blue-500'
+              ? 'animate-pulse bg-[#F43F5E] text-white shadow-lg shadow-rose-500/40'
+              : 'bg-gradient-to-br from-[#22D3EE] to-[#0891B2] text-[#04141a] shadow-lg shadow-cyan-500/20 hover:brightness-110'
           }`}
-          title={isListening ? 'Haz clic para enviar el comando' : 'Haz clic para empezar a hablar'}
         >
-          {isListening ? <Mic className="text-white" size={18} /> : <MicOff className="text-white" size={18} />}
+          <Mic size={20} />
+        </button>
+        <button
+          type="button"
+          onClick={() => toggle('keyboard')}
+          aria-label="Escribir un comando"
+          aria-expanded={panel === 'keyboard'}
+          className={`grid size-11 shrink-0 place-items-center rounded-xl border transition-colors ${
+            panel === 'keyboard'
+              ? 'border-[#22D3EE]/50 bg-[#22D3EE]/10 text-[#22D3EE]'
+              : 'border-white/[0.07] bg-white/[0.03] text-slate-300 hover:text-white'
+          }`}
+        >
+          <Keyboard size={20} />
+        </button>
+        <button
+          type="button"
+          onClick={() => toggle('transcript')}
+          aria-label="Ver el comando dictado"
+          aria-expanded={panel === 'transcript'}
+          className="flex h-11 min-w-0 flex-1 items-center gap-2 rounded-xl px-2 text-left transition-colors hover:bg-white/[0.03]"
+        >
+          <span className="min-w-0 flex-1 truncate text-xs text-slate-400">{label}</span>
+          <ChevronDown size={16} className={`shrink-0 text-slate-500 transition-transform ${panel === 'transcript' ? 'rotate-180' : ''}`} />
         </button>
       </div>
 
-      {/* Transcripción de voz */}
-      <div className="bg-slate-900/50 p-2.5 sm:p-3 rounded-lg min-h-[48px] mb-3">
-        <p className={`text-xs sm:text-sm break-words ${transcript ? 'text-white' : 'text-slate-500'}`}>
-          {transcript || (supported ? 'Haz clic en el micrófono → habla → haz clic otra vez para enviar' : 'Speech Recognition no soportado')}
-        </p>
-      </div>
-
-      {/* Instrucción adicional cuando está escuchando */}
-      {isListening && (
-        <p className="text-xs text-amber-400 mb-3">
-          👆 Cuando termines de hablar, haz clic en el botón rojo para enviar el comando
+      {panel === 'transcript' && (
+        <p className="thin-scroll mt-2 max-h-24 overflow-y-auto break-words rounded-xl bg-black/30 px-3 py-2 text-xs text-slate-200">
+          {transcript || 'Aquí verás lo que digas por el micrófono.'}
         </p>
       )}
 
-      {/* Input manual como alternativa */}
-      <form onSubmit={handleManualSubmit} className="flex gap-2">
-        <input
-          type="text"
-          value={manualInput}
-          onChange={(e) => setManualInput(e.target.value)}
-          placeholder="Escribe un comando aquí..."
-          className="flex-1 bg-slate-900/50 border border-slate-700 rounded-lg px-2.5 sm:px-3 py-2 text-xs sm:text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-blue-500"
-        />
-        <button
-          type="submit"
-          disabled={!manualInput.trim()}
-          className="bg-green-600 hover:bg-green-500 disabled:bg-slate-700 disabled:cursor-not-allowed px-2.5 sm:px-3 py-2 rounded-lg transition-colors flex-shrink-0"
-        >
-          <Send size={16} className="text-white sm:w-[18px] sm:h-[18px]" />
-        </button>
-      </form>
+      {panel === 'keyboard' && (
+        <form onSubmit={handleManualSubmit} className="mt-2 flex gap-2">
+          <input
+            type="text"
+            autoFocus
+            value={manualInput}
+            onChange={(e) => setManualInput(e.target.value)}
+            placeholder="Escribe un comando..."
+            aria-label="Comando"
+            className="min-w-0 flex-1 rounded-xl border border-white/[0.07] bg-black/30 px-3 py-2 text-base text-white placeholder:text-slate-500 focus:border-[#22D3EE]/60 focus:outline-none sm:text-sm"
+          />
+          <button
+            type="submit"
+            aria-label="Enviar"
+            disabled={!manualInput.trim() || disabled}
+            className="grid w-11 shrink-0 place-items-center rounded-xl bg-[#22D3EE] text-[#04141a] transition-opacity disabled:opacity-30"
+          >
+            <Send size={16} />
+          </button>
+        </form>
+      )}
     </div>
   );
 }
