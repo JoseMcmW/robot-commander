@@ -1,5 +1,6 @@
 import { useCallback, useState } from 'react';
 import { Dropdown } from './components/Dropdown';
+import { HelpButton } from './components/HelpButton';
 import { WebcamCapture } from './components/WebcamCapture';
 import { VoiceInput } from './components/VoiceInput';
 import { RobotScene } from './components/scene/RobotScene';
@@ -46,7 +47,7 @@ export default function App() {
         handleStage
       );
       robotState.setActivity(
-        result.intent.kind !== 'go_to' ? 'idle' : result.visionResult?.found ? 'arrived' : 'not_found'
+        result.intent.kind !== 'go_to' && result.intent.kind !== 'face' ? 'idle' : result.visionResult?.found ? 'arrived' : 'not_found'
       );
 
       // Actualizar el target en el store para visualización con coordenadas normalizadas
@@ -99,6 +100,7 @@ export default function App() {
             Modo demo
           </span>
         )}
+        <HelpButton />
       </header>
 
       <main className="grid min-h-0 flex-1 grid-rows-[minmax(0,1fr)_auto] gap-2 sm:gap-3 lg:grid-cols-[minmax(0,1fr)_320px] lg:grid-rows-1 xl:grid-cols-[minmax(0,1fr)_360px]">

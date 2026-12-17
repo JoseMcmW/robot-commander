@@ -33,7 +33,7 @@ export function buildRobotGraph(onStatus: (status: string) => void, onStage: Sta
     })
     .addNode('look', async (s) => {
       onStatus('👁️ Analizando objetos detectados...');
-      if (s.intent.kind !== 'go_to') return {};
+      if (s.intent.kind !== 'go_to' && s.intent.kind !== 'face') return {};
       await onStage('scanning');
       return { vision: analyzeDetections(s.detections, s.intent) };
     })
@@ -48,7 +48,7 @@ export function buildRobotGraph(onStatus: (status: string) => void, onStage: Sta
       return {};
     })
     .addEdge(START, 'speech')
-    .addConditionalEdges('speech', (s) => (s.intent.kind === 'go_to' ? 'look' : 'planner'), ['look', 'planner'])
+    .addConditionalEdges('speech', (s) => (s.intent.kind === 'go_to' || s.intent.kind === 'face' ? 'look' : 'planner'), ['look', 'planner'])
     .addEdge('look', 'planner')
     .addConditionalEdges('planner', (s) => (s.actionPlan.actions.length > 0 ? 'executor' : END), ['executor', END])
     .addEdge('executor', END)

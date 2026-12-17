@@ -23,6 +23,14 @@ export const intentSchema = z.discriminatedUnion('kind', [
       color: z.enum(COLORS).nullable().default(null),
     })
     .refine((i) => i.target !== null || i.color !== null, 'go_to necesita target o color'),
+  z
+    .object({
+      // Girar hasta quedar de frente al objeto, sin avanzar
+      kind: z.literal('face'),
+      target: z.string().trim().min(1).nullable().default(null),
+      color: z.enum(COLORS).nullable().default(null),
+    })
+    .refine((i) => i.target !== null || i.color !== null, 'face necesita target o color'),
   z.object({ kind: z.literal('unknown') }),
 ]);
 

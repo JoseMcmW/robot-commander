@@ -74,6 +74,23 @@ describe('sin API key', () => {
     expect(plan.actions).toEqual([]);
     expect(robot.y).toBe(450);
   });
+  it.each([
+    'gira en dirección hacia la persona',
+    'gira hacia la persona',
+    'mira a la persona',
+    'apunta a la persona',
+  ])('gira sin avanzar: %s', async (command) => {
+    const { intent, robot } = await run(command, [det('person')]);
+    expect(intent.kind).toBe('face');
+    expect(robot.rotation).toBeCloseTo(-56.7, 0);
+    expect(robot.x).toBe(300);
+    expect(robot.y).toBe(450);
+  });
+  it('no gira si el objeto no está', async () => {
+    const { plan, robot } = await run('gira hacia la botella', [det('person')]);
+    expect(plan.actions).toEqual([]);
+    expect(robot.rotation).toBe(-90);
+  });
   it('avisa cuando no entiende', async () => {
     const { intent, plan } = await run('contame un chiste');
     expect(intent.kind).toBe('unknown');
