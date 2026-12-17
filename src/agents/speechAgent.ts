@@ -1,49 +1,24 @@
-// ============================================
-// SPEECH AGENT - Procesa comandos de voz
-// ============================================
-
-import { callGemini, cleanJsonResponse } from './geminiClient';
 import { safeJsonParse } from '@/utils/safeJson';
-import type { TargetProperties } from '@/types';
+import { callGemini, isDemoMode } from './geminiClient';
+import { intentSchema, type Intent } from './intent';
+import { parseWithRules } from './ruleParser';
 
-// Exportar el tipo
-export interface SpeechResult {
-  action: 'move_to' | 'turn' | 'search' | 'stop';
-  target: string;
-  properties: TargetProperties;
-}
+const buildPrompt = (command: string) => `Clasifica la orden para un robot móvil. Responde solo con un objeto JSON, con una de estas formas:
+{"kind":"move","direction":"forward"|"backward","steps":1-20}
+{"kind":"turn","direction":"left"|"right","degrees":1-360}
+{"kind":"stop"}
+{"kind":"go_to","target":"<clase COCO-SSD en inglés, p. ej. bottle, cell phone>"|null,"color":"red"|"blue"|"green"|"yellow"|null}
+{"kind":"unknown"}
+Usa "unknown" si no es una orden para el robot.
+Orden: ${JSON.stringify(command)}`;
 
-/**
- * Procesa un comando de voz y extrae la intención del usuario
- * @param transcript - Transcripción del comando de voz
- * @returns Objeto con la acción, target y propiedades
- */
-export async function processSpeech(transcript: string): Promise<SpeechResult> {
-  const prompt = `Analiza este comando de voz y extrae la información clave.
-Comando: "${transcript}"
+/** Reglas primero; Gemini solo para lo que las reglas no entienden. */
+export async function interpretCommand(command: string): Promise<Intent> {
+  const byRules = parseWithRules(command);
+  if (byRules) return byRules;
+  if (isDemoMode) return { kind: 'unknown' };
 
-Responde SOLO con un objeto JSON válido (sin markdown, sin explicaciones):
-{
-  "action": "move_to" | "turn" | "search" | "stop",
-  "target": "nombre del objeto o dirección",
-  "properties": {"color": "rojo", "direction": "forward"}
-}`;
-
-  try {
-    const response = await callGemini(prompt);
-    const cleaned = cleanJsonResponse(response);
-    const parsed = safeJsonParse(cleaned) as SpeechResult;
-
-    console.log('✅ Speech Agent:', parsed);
-    return parsed;
-  } catch (error) {
-    console.error('❌ Error en Speech Agent:', error);
-
-    // Fallback inteligente
-    return {
-      action: 'move_to',
-      target: 'forward',
-      properties: { direction: 'forward' }
-    };
-  }
+  const parsed = intentSchema.safeParse(safeJsonParse(await callGemini(buildPrompt(command))));
+  if (!parsed.success) throw new Error('Gemini devolvió una respuesta con un formato inesperado');
+  return parsed.data;
 }

@@ -18,10 +18,10 @@ interface RobotState {
 }
 
 interface RobotActions {
-  moveForward: () => void;
-  moveBackward: () => void;
-  turnLeft: () => void;
-  turnRight: () => void;
+  /** Avanza (positivo) o retrocede (negativo) la cantidad de px indicada */
+  moveBy: (distance: number) => void;
+  /** Gira a la derecha (positivo) o a la izquierda (negativo) los grados indicados */
+  turnBy: (degrees: number) => void;
   stop: () => void;
   addCommand: (cmd: string) => void;
   setTarget: (
@@ -49,38 +49,19 @@ export const useRobotStore = create<RobotState & RobotActions>((set) => ({
   targetNormalizedY: null,
   lastReasoning: null,
 
-  moveForward: () => set((state) => {
+  moveBy: (distance) => set((state) => {
     const rad = (state.rotation * Math.PI) / 180;
-    const newX = Math.max(40, Math.min(560, state.x + Math.cos(rad) * 30));
-    const newY = Math.max(40, Math.min(560, state.y + Math.sin(rad) * 30));
     return {
-      x: newX,
-      y: newY,
+      x: Math.max(40, Math.min(560, state.x + Math.cos(rad) * distance)),
+      y: Math.max(40, Math.min(560, state.y + Math.sin(rad) * distance)),
       isMoving: true,
-      currentAction: 'Avanzando ⬆️'
+      currentAction: distance < 0 ? 'Retrocediendo ⬇️' : 'Avanzando ⬆️'
     };
   }),
 
-  moveBackward: () => set((state) => {
-    const rad = (state.rotation * Math.PI) / 180;
-    const newX = Math.max(40, Math.min(560, state.x - Math.cos(rad) * 30));
-    const newY = Math.max(40, Math.min(560, state.y - Math.sin(rad) * 30));
-    return {
-      x: newX,
-      y: newY,
-      isMoving: true,
-      currentAction: 'Retrocediendo ⬇️'
-    };
-  }),
-
-  turnLeft: () => set((state) => ({
-    rotation: state.rotation - 20,
-    currentAction: 'Girando ⬅️'
-  })),
-
-  turnRight: () => set((state) => ({
-    rotation: state.rotation + 20,
-    currentAction: 'Girando ➡️'
+  turnBy: (degrees) => set((state) => ({
+    rotation: state.rotation + degrees,
+    currentAction: degrees < 0 ? 'Girando ⬅️' : 'Girando ➡️'
   })),
 
   stop: () => set({
